@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   View,
   StyleSheet,
@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRoute, useNavigation, RouteProp } from '@react-navigation/native';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Sharing from 'expo-sharing';
 
@@ -18,10 +18,12 @@ import { ThemedView } from '@/components/ThemedView';
 import { Card } from '@/components/Card';
 import { VideoPlayer } from '@/components/VideoPlayer';
 import { Colors, Spacing, BorderRadius, Typography } from '@/constants/theme';
-import { api, Session, SessionType } from '@/lib/api';
+import { api, SessionType, AnalysisResult } from '@/lib/api';
+import { useSession } from '@/lib/hooks/useSessions';
+import type { Session } from '@/lib/hooks/useSessions';
 
 type RootStackParamList = {
-  SessionDetail: { sessionId: number };
+  SessionDetail: { sessionId: string };
 };
 
 type SessionDetailRouteProp = RouteProp<RootStackParamList, 'SessionDetail'>;
@@ -38,71 +40,33 @@ const sessionConfig: Record<
 
 // Generate mock analysis data based on session
 function generateMockAnalysis(session: Session) {
-  const baseScore = session.score ?? 7;
   const type = session.type;
 
-  // Seeded random based on session id for consistency
-  const seed = session.id;
-  const random = (min: number, max: number) => {
-    const x = Math.sin(seed * 9999) * 10000;
-    return Math.floor((x - Math.floor(x)) * (max - min + 1)) + min;
-  };
-
   const stats = {
-    punchesThrown: random(45, 120),
-    defensiveMoves: random(20, 60),
-    footworkScore: Math.min(10, Math.max(1, baseScore + random(-2, 2))),
-    timing: Math.min(10, Math.max(1, baseScore + random(-1, 2))),
+    punchesThrown: 0,
+    defensiveMoves: 0,
+    footworkScore: 0,
+    timing: 0,
   };
 
   const techniques = [
-    { name: 'Jab', count: random(15, 40), quality: baseScore >= 7 ? 'Good' : 'Needs Work' },
-    { name: 'Cross', count: random(10, 25), quality: baseScore >= 8 ? 'Excellent' : 'Good' },
-    { name: 'Hook', count: random(8, 20), quality: baseScore >= 6 ? 'Good' : 'Needs Work' },
-    { name: 'Uppercut', count: random(5, 15), quality: baseScore >= 7 ? 'Good' : 'Needs Work' },
+    { name: 'Jab', count: 0, quality: '-' },
+    { name: 'Cross', count: 0, quality: '-' },
+    { name: 'Hook', count: 0, quality: '-' },
+    { name: 'Uppercut', count: 0, quality: '-' },
   ];
 
-  const strengthsByType: Record<SessionType, string[]> = {
-    training: ['Consistent jab technique', 'Good stamina throughout session', 'Strong defensive positioning'],
-    sparring: ['Quick reaction time', 'Effective counter-punching', 'Good distance management'],
-    shadow: ['Fluid movement patterns', 'Excellent combination flow', 'Strong visualization'],
-  };
-
-  const weaknessesByType: Record<SessionType, string[]> = {
-    training: ['Guard drops after combinations', 'Footwork needs more variety', 'Power punches lack rotation'],
-    sparring: ['Telegraphing right hand', 'Vulnerable to body shots', 'Head movement inconsistent'],
-    shadow: ['Combinations could be longer', 'Defense integration needs work', 'Pace drops mid-session'],
-  };
-
-  const recommendationsByType: Record<SessionType, string[]> = {
-    training: [
-      'Focus on keeping your guard high after throwing combinations',
-      'Practice lateral movement drills for better footwork',
-      'Work on hip rotation for more powerful crosses',
-    ],
-    sparring: [
-      'Set up your power shots with feints to avoid telegraphing',
-      'Incorporate more body work to open up head shots',
-      'Practice slip-counter combinations for defense',
-    ],
-    shadow: [
-      'Extend your combinations to 5-6 punches for better flow',
-      'Add defensive movements between offensive bursts',
-      'Maintain intensity throughout the full session',
-    ],
-  };
-
   return {
-    summary: session.feedback || `Strong ${sessionConfig[type].name.toLowerCase()} session with good overall performance. ${baseScore >= 7 ? 'Technique was solid with room for minor improvements.' : 'Focus on the fundamentals and keep training consistently.'}`,
+    summary: session.feedback || 'Analyse nog niet uitgevoerd. Klik op "Analyze Video with AI" om je sessie te analyseren.',
     userStyle: {
-      stance: 'Orthodox',
-      strengths: strengthsByType[type].slice(0, baseScore >= 7 ? 3 : 2),
-      weaknesses: weaknessesByType[type].slice(0, baseScore >= 7 ? 2 : 3),
-      overallRating: baseScore,
+      stance: '',
+      strengths: [],
+      weaknesses: [],
+      overallRating: 0,
     },
     stats,
     techniques,
-    recommendations: recommendationsByType[type],
+    recommendations: [],
   };
 }
 
@@ -111,14 +75,23 @@ export function SessionDetailScreen() {
   const navigation = useNavigation();
   const route = useRoute<SessionDetailRouteProp>();
   const { sessionId } = route.params;
+  const queryClient = useQueryClient();
+
+  // Analysis state
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [analyzeProgress, setAnalyzeProgress] = useState('');
 
   const {
     data: session,
     isLoading,
     error,
-  } = useQuery({
-    queryKey: ['session', sessionId],
-    queryFn: () => api.getSession(sessionId),
+  } = useSession(sessionId);
+
+  // Fetch existing analysis
+  const { data: existingAnalysis, isLoading: isLoadingAnalysis } = useQuery({
+    queryKey: ['sessionAnalysis', sessionId],
+    queryFn: () => api.getSessionAnalysis(sessionId),
+    enabled: !!session,
   });
 
   const formatDate = (dateString: string) => {
@@ -182,11 +155,50 @@ Train hard, fight easy! 💪`;
     }
   };
 
-  if (isLoading) {
+  const handleAnalyzeVideo = async () => {
+    if (!session || !session.videoUri) {
+      Alert.alert('No Video', 'This session does not have a video to analyze.');
+      return;
+    }
+
+    setIsAnalyzing(true);
+    setAnalyzeProgress('Uploading video...');
+
+    try {
+      // Step 1: Upload video to Supabase Storage
+      setAnalyzeProgress('Uploading video to cloud...');
+      const videoUrl = await api.uploadVideoToStorage(session.videoUri);
+
+      // Step 2: Send to analysis API
+      setAnalyzeProgress('Analyzing video with AI...');
+      await api.analyzeSession(sessionId, videoUrl);
+
+      // Step 3: Refresh data
+      setAnalyzeProgress('Finalizing...');
+      await queryClient.invalidateQueries({ queryKey: ['sessionAnalysis', sessionId] });
+      await queryClient.invalidateQueries({ queryKey: ['session', sessionId] });
+
+      Alert.alert('Analysis Complete', 'Your video has been analyzed successfully!');
+    } catch (err) {
+      console.error('Analysis error:', err);
+      Alert.alert(
+        'Analysis Failed',
+        err instanceof Error ? err.message : 'Failed to analyze video. Please try again.'
+      );
+    } finally {
+      setIsAnalyzing(false);
+      setAnalyzeProgress('');
+    }
+  };
+
+  if (isLoading || isLoadingAnalysis) {
     return (
       <ThemedView style={styles.container}>
         <View style={styles.centered}>
           <ActivityIndicator size="large" color={Colors.dark.primary} />
+          <ThemedText style={styles.loadingText}>
+            {isLoadingAnalysis ? 'Loading analysis...' : 'Loading session...'}
+          </ThemedText>
         </View>
       </ThemedView>
     );
@@ -214,7 +226,9 @@ Train hard, fight easy! 💪`;
   }
 
   const config = sessionConfig[session.type];
-  const analysis = generateMockAnalysis(session);
+  // Use real analysis if available, otherwise fall back to mock
+  const analysis = existingAnalysis || generateMockAnalysis(session);
+  const hasRealAnalysis = !!existingAnalysis;
 
   return (
     <ThemedView style={styles.container}>
@@ -266,6 +280,53 @@ Train hard, fight easy! 💪`;
         <View style={styles.videoSection}>
           <VideoPlayer uri={session.videoUri} />
         </View>
+
+        {/* Analyze Video Button */}
+        {session.videoUri && (
+          <TouchableOpacity
+            style={[
+              styles.analyzeButton,
+              { backgroundColor: hasRealAnalysis ? Colors.dark.backgroundSecondary : config.color },
+              isAnalyzing && styles.analyzeButtonDisabled,
+            ]}
+            onPress={handleAnalyzeVideo}
+            disabled={isAnalyzing}
+          >
+            {isAnalyzing ? (
+              <>
+                <ActivityIndicator size="small" color="#FFFFFF" />
+                <ThemedText style={styles.analyzeButtonText}>
+                  {analyzeProgress || 'Analyzing...'}
+                </ThemedText>
+              </>
+            ) : (
+              <>
+                <MaterialCommunityIcons
+                  name={hasRealAnalysis ? 'refresh' : 'brain'}
+                  size={20}
+                  color="#FFFFFF"
+                />
+                <ThemedText style={styles.analyzeButtonText}>
+                  {hasRealAnalysis ? 'Re-analyze Video' : 'Analyze Video with AI'}
+                </ThemedText>
+              </>
+            )}
+          </TouchableOpacity>
+        )}
+
+        {/* Analysis Status Badge */}
+        {hasRealAnalysis && (
+          <View style={styles.analysisBadge}>
+            <MaterialCommunityIcons
+              name="check-circle"
+              size={14}
+              color={Colors.dark.success}
+            />
+            <ThemedText style={styles.analysisBadgeText}>
+              AI Analysis Complete
+            </ThemedText>
+          </View>
+        )}
 
         {/* Quick Stats */}
         <View style={styles.quickStats}>
@@ -471,6 +532,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+  loadingText: {
+    ...Typography.callout,
+    color: Colors.dark.textSecondary,
+    marginTop: Spacing.md,
+  },
   errorText: {
     ...Typography.body,
     color: Colors.dark.textSecondary,
@@ -543,7 +609,36 @@ const styles = StyleSheet.create({
     color: Colors.dark.textSecondary,
   },
   videoSection: {
+    marginBottom: Spacing.md,
+  },
+  analyzeButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.lg,
+    borderRadius: BorderRadius.sm,
+    gap: Spacing.sm,
+    marginBottom: Spacing.md,
+  },
+  analyzeButtonDisabled: {
+    opacity: 0.7,
+  },
+  analyzeButtonText: {
+    color: '#FFFFFF',
+    fontWeight: '600',
+    fontSize: 16,
+  },
+  analysisBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.xs,
     marginBottom: Spacing.lg,
+  },
+  analysisBadgeText: {
+    ...Typography.caption,
+    color: Colors.dark.success,
   },
   quickStats: {
     flexDirection: 'row',

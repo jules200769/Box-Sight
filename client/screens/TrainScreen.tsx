@@ -13,9 +13,16 @@ import { useNavigation } from '@react-navigation/native';
 import { StatCard } from '../components/StatCard';
 import { SessionButton } from '../components/SessionButton';
 import { RecentSessionCard } from '../components/RecentSessionCard';
+import { TabFocusTransition } from '../components/TabFocusTransition';
+import { AnimatedItem } from '../components/AnimatedItem';
 import { useStats } from '../lib/hooks/useStats';
 import { useRecentSessions } from '../lib/hooks/useSessions';
 import type { SessionType } from '../lib/api';
+
+// Session background images
+const trainingImage = require('../assets/images/sessions/training.png');
+const sparringImage = require('../assets/images/sessions/sparring.png');
+const shadowImage = require('../assets/images/sessions/shadow.jpg');
 
 export function TrainScreen() {
   const navigation = useNavigation<any>();
@@ -52,74 +59,75 @@ export function TrainScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <StatusBar style="light" />
-      <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
+      <TabFocusTransition>
+        <ScrollView
+          style={styles.scrollView}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+        >
         {/* Header */}
         <Text style={styles.headerLabel}>BOXING COACH AI</Text>
         <Text style={styles.headerTitle}>Ready to Train?</Text>
 
         {/* Stats Row */}
         <View style={styles.statsRow}>
-          <StatCard
-            icon="fire"
-            iconColor="#FF9500"
-            label="Sessions"
-            value={statsLoading ? '...' : String(stats?.totalSessions ?? 0)}
-          />
+          <AnimatedItem index={0} style={{ flex: 1 }}>
+            <StatCard
+              icon="fire"
+              iconColor="#FF9500"
+              label="Sessions"
+              value={statsLoading ? '...' : String(stats?.totalSessions ?? 0)}
+            />
+          </AnimatedItem>
           <View style={styles.statSpacer} />
-          <StatCard
-            icon="clock-outline"
-            iconColor="#8E8E93"
-            label="Minutes"
-            value={statsLoading ? '...' : String(stats?.totalMinutes ?? 0)}
-          />
+          <AnimatedItem index={1} style={{ flex: 1 }}>
+            <StatCard
+              icon="clock-outline"
+              iconColor="#8E8E93"
+              label="Minutes"
+              value={statsLoading ? '...' : String(stats?.totalMinutes ?? 0)}
+            />
+          </AnimatedItem>
           <View style={styles.statSpacer} />
-          <StatCard
-            icon="chart-line"
-            iconColor="#34C759"
-            label="Avg Score"
-            value={
-              statsLoading
-                ? '...'
-                : stats?.avgScore
-                  ? String(stats.avgScore)
-                  : '--'
-            }
-          />
+          <AnimatedItem index={2} style={{ flex: 1 }}>
+            <StatCard
+              icon="chart-line"
+              iconColor="#34C759"
+              label="Avg Score"
+              value={
+                statsLoading
+                  ? '...'
+                  : stats?.avgScore
+                    ? String(stats.avgScore)
+                    : '--'
+              }
+            />
+          </AnimatedItem>
         </View>
 
         {/* Start a Session */}
         <Text style={styles.sectionTitle}>Start a Session</Text>
 
-        <SessionButton
-          title="Training Session"
-          subtitle="Bag work, pad work, drills"
-          icon="dumbbell"
-          backgroundColor="#FF3B30"
-          iconBackgroundColor="rgba(255,255,255,0.2)"
-          onPress={() => handleStartSession('training')}
-        />
+        <AnimatedItem index={3}>
+          <SessionButton
+            backgroundImage={trainingImage}
+            onPress={() => handleStartSession('training')}
+          />
+        </AnimatedItem>
 
-        <SessionButton
-          title="Sparring Session"
-          subtitle="Analyze you vs opponent"
-          icon="boxing-glove"
-          backgroundColor="#007AFF"
-          iconBackgroundColor="rgba(255,255,255,0.2)"
-          onPress={() => handleStartSession('sparring')}
-        />
+        <AnimatedItem index={4}>
+          <SessionButton
+            backgroundImage={sparringImage}
+            onPress={() => handleStartSession('sparring')}
+          />
+        </AnimatedItem>
 
-        <SessionButton
-          title="Shadow Boxing"
-          subtitle="Movement and technique"
-          icon="ghost"
-          backgroundColor="#AF52DE"
-          iconBackgroundColor="rgba(255,255,255,0.2)"
-          onPress={() => handleStartSession('shadow')}
-        />
+        <AnimatedItem index={5}>
+          <SessionButton
+            backgroundImage={shadowImage}
+            onPress={() => handleStartSession('shadow')}
+          />
+        </AnimatedItem>
 
         {/* Recent Sessions */}
         <View style={styles.sectionHeader}>
@@ -133,13 +141,14 @@ export function TrainScreen() {
           {sessionsLoading ? (
             <ActivityIndicator color="#FF3B30" style={styles.loader} />
           ) : recentSessions && recentSessions.length > 0 ? (
-            recentSessions.map((session) => (
-              <RecentSessionCard
-                key={session.id}
-                title={getSessionTitle(session.type, session.createdAt)}
-                duration={formatDuration(session.duration)}
-                date={formatDate(session.createdAt)}
-              />
+            recentSessions.map((session, idx) => (
+              <AnimatedItem key={session.id} index={6 + idx}>
+                <RecentSessionCard
+                  title={getSessionTitle(session.type, session.createdAt)}
+                  duration={formatDuration(session.duration)}
+                  date={formatDate(session.createdAt)}
+                />
+              </AnimatedItem>
             ))
           ) : (
             <Text style={styles.emptyText}>
@@ -151,17 +160,20 @@ export function TrainScreen() {
         {/* Pro Tips */}
         <Text style={styles.sectionTitle}>Pro Tips</Text>
 
-        <View style={styles.proTipsCard}>
-          <Text style={styles.proTipsTitle}>Recording Tips</Text>
-          <Text style={styles.proTipsText}>For best analysis results:</Text>
-          <Text style={styles.proTipsBullet}>• Ensure good lighting</Text>
-          <Text style={styles.proTipsBullet}>• Keep full body in frame</Text>
-          <Text style={styles.proTipsBullet}>• Use a stable position or tripod</Text>
-          <Text style={styles.proTipsBullet}>
-            • Record from the side for best technique analysis
-          </Text>
-        </View>
+        <AnimatedItem index={6 + (recentSessions?.length ?? 0)}>
+          <View style={styles.proTipsCard}>
+            <Text style={styles.proTipsTitle}>Recording Tips</Text>
+            <Text style={styles.proTipsText}>For best analysis results:</Text>
+            <Text style={styles.proTipsBullet}>• Ensure good lighting</Text>
+            <Text style={styles.proTipsBullet}>• Keep full body in frame</Text>
+            <Text style={styles.proTipsBullet}>• Use a stable position or tripod</Text>
+            <Text style={styles.proTipsBullet}>
+              • Record from the side for best technique analysis
+            </Text>
+          </View>
+        </AnimatedItem>
       </ScrollView>
+      </TabFocusTransition>
     </SafeAreaView>
   );
 }

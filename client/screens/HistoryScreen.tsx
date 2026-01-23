@@ -13,6 +13,8 @@ import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { ProgressCard } from '../components/ProgressCard';
 import { SessionListItem } from '../components/SessionListItem';
+import { TabFocusTransition } from '../components/TabFocusTransition';
+import { AnimatedItem } from '../components/AnimatedItem';
 import { useSessions, useDeleteSession } from '../lib/hooks/useSessions';
 import { useStats } from '../lib/hooks/useStats';
 import type { Session, SessionType } from '../lib/api';
@@ -26,7 +28,7 @@ export function HistoryScreen() {
   const { data: stats, isLoading: statsLoading } = useStats();
   const deleteSession = useDeleteSession();
 
-  const handleSessionPress = (sessionId: number) => {
+  const handleSessionPress = (sessionId: string) => {
     navigation.navigate('SessionDetail', { sessionId });
   };
 
@@ -99,58 +101,70 @@ export function HistoryScreen() {
   return (
     <SafeAreaView style={styles.container} edges={['top']}>
       <StatusBar style="light" />
-      <ScrollView
-        style={styles.scrollView}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
+      <TabFocusTransition>
+        <ScrollView
+          style={styles.scrollView}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+        >
         {/* Header */}
         <Text style={styles.headerLabel}>YOUR PROGRESS</Text>
         <Text style={styles.headerTitle}>Session History</Text>
 
         {/* Progress Cards */}
         <View style={styles.progressRow}>
-          <ProgressCard
-            icon="file-document-outline"
-            iconColor="#007AFF"
-            label="Total"
-            value={
-              statsLoading
-                ? '...'
-                : `${stats?.totalSessions ?? 0} sessions`
-            }
-          />
+          <AnimatedItem index={0} style={{ flex: 1 }}>
+            <ProgressCard
+              icon="file-document-outline"
+              iconColor="#007AFF"
+              label="Total"
+              value={
+                statsLoading
+                  ? '...'
+                  : `${stats?.totalSessions ?? 0} sessions`
+              }
+            />
+          </AnimatedItem>
           <View style={styles.progressSpacer} />
-          <ProgressCard
-            icon="clock-outline"
-            iconColor="#8E8E93"
-            label="Time"
-            value={
-              statsLoading ? '...' : `${stats?.totalMinutes ?? 0} min`
-            }
-          />
+          <AnimatedItem index={1} style={{ flex: 1 }}>
+            <ProgressCard
+              icon="clock-outline"
+              iconColor="#8E8E93"
+              label="Time"
+              value={
+                statsLoading ? '...' : `${stats?.totalMinutes ?? 0} min`
+              }
+            />
+          </AnimatedItem>
         </View>
 
         {/* Sessions grouped by date */}
         {sessionsLoading ? (
           <ActivityIndicator color="#FF3B30" style={styles.loader} />
         ) : sessions && sessions.length > 0 ? (
-          Object.entries(groupedSessions).map(([date, dateSessions]) => (
-            <View key={date}>
-              <Text style={styles.dateHeader}>{date}</Text>
-              {dateSessions.map((session) => (
-                <SessionListItem
-                  key={session.id}
-                  type={session.type}
-                  title={getSessionTitle(session.type, session.createdAt)}
-                  duration={formatDuration(session.duration)}
-                  time={formatTime(session.createdAt)}
-                  onPress={() => handleSessionPress(session.id)}
-                  onLongPress={() => handleDeleteSession(session)}
-                />
-              ))}
-            </View>
-          ))
+          (() => {
+            let sessionIndex = 2; // Start after progress cards
+            return Object.entries(groupedSessions).map(([date, dateSessions]) => (
+              <View key={date}>
+                <Text style={styles.dateHeader}>{date}</Text>
+                {dateSessions.map((session) => {
+                  const currentIndex = sessionIndex++;
+                  return (
+                    <AnimatedItem key={session.id} index={currentIndex}>
+                      <SessionListItem
+                        type={session.type}
+                        title={getSessionTitle(session.type, session.createdAt)}
+                        duration={formatDuration(session.duration)}
+                        time={formatTime(session.createdAt)}
+                        onPress={() => handleSessionPress(session.id)}
+                        onLongPress={() => handleDeleteSession(session)}
+                      />
+                    </AnimatedItem>
+                  );
+                })}
+              </View>
+            ));
+          })()
         ) : (
           <View style={styles.emptyContainer}>
             <Text style={styles.emptyText}>No sessions yet</Text>
@@ -165,6 +179,7 @@ export function HistoryScreen() {
           <Text style={styles.footerHint}>Tap to view details • Long press to delete</Text>
         )}
       </ScrollView>
+      </TabFocusTransition>
     </SafeAreaView>
   );
 }

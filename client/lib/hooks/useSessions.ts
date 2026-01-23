@@ -1,17 +1,20 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { api, Session, CreateSessionInput } from '../api';
+import { sessionsApi, SessionClient, CreateSessionInput } from '../supabase-sessions';
+
+// Re-export types for convenience
+export type { SessionClient as Session, CreateSessionInput };
 
 // Query keys
 export const sessionKeys = {
   all: ['sessions'] as const,
-  detail: (id: number) => ['sessions', id] as const,
+  detail: (id: string) => ['sessions', id] as const,
 };
 
 // Get all sessions
 export function useSessions() {
   return useQuery({
     queryKey: sessionKeys.all,
-    queryFn: api.getSessions,
+    queryFn: sessionsApi.getSessions,
   });
 }
 
@@ -26,10 +29,10 @@ export function useRecentSessions(limit: number = 3) {
 }
 
 // Get single session
-export function useSession(id: number) {
+export function useSession(id: string) {
   return useQuery({
     queryKey: sessionKeys.detail(id),
-    queryFn: () => api.getSession(id),
+    queryFn: () => sessionsApi.getSession(id),
     enabled: !!id,
   });
 }
@@ -39,7 +42,7 @@ export function useCreateSession() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (data: CreateSessionInput) => api.createSession(data),
+    mutationFn: (data: CreateSessionInput) => sessionsApi.createSession(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: sessionKeys.all });
       queryClient.invalidateQueries({ queryKey: ['stats'] });
@@ -56,9 +59,9 @@ export function useUpdateSession() {
       id,
       data,
     }: {
-      id: number;
-      data: Partial<Pick<Session, 'duration' | 'score' | 'feedback' | 'videoUri'>>;
-    }) => api.updateSession(id, data),
+      id: string;
+      data: Partial<Pick<SessionClient, 'duration' | 'score' | 'feedback' | 'videoUri'>>;
+    }) => sessionsApi.updateSession(id, data),
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: sessionKeys.all });
       queryClient.invalidateQueries({ queryKey: sessionKeys.detail(variables.id) });
@@ -72,7 +75,7 @@ export function useDeleteSession() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (id: number) => api.deleteSession(id),
+    mutationFn: (id: string) => sessionsApi.deleteSession(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: sessionKeys.all });
       queryClient.invalidateQueries({ queryKey: ['stats'] });

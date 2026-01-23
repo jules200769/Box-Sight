@@ -13,6 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import * as AppleAuthentication from 'expo-apple-authentication';
 import { useAuth } from '../context/AuthContext';
 
 export function LoginScreen() {
@@ -20,7 +21,7 @@ export function LoginScreen() {
   const [password, setPassword] = useState('');
   const [isSignUp, setIsSignUp] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const { signIn, signUp } = useAuth();
+  const { signIn, signUp, signInWithApple } = useAuth();
 
   const handleSubmit = async () => {
     if (!email || !password) {
@@ -43,6 +44,16 @@ export function LoginScreen() {
         'Check your email',
         'We sent you a confirmation link to verify your account.'
       );
+    }
+  };
+
+  const handleAppleSignIn = async () => {
+    setIsLoading(true);
+    const { error } = await signInWithApple();
+    setIsLoading(false);
+
+    if (error) {
+      Alert.alert('Error', error.message);
     }
   };
 
@@ -128,6 +139,24 @@ export function LoginScreen() {
                   : "Don't have an account? Sign Up"}
               </Text>
             </TouchableOpacity>
+
+            {Platform.OS === 'ios' && (
+              <>
+                <View style={styles.divider}>
+                  <View style={styles.dividerLine} />
+                  <Text style={styles.dividerText}>or</Text>
+                  <View style={styles.dividerLine} />
+                </View>
+
+                <AppleAuthentication.AppleAuthenticationButton
+                  buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
+                  buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.WHITE}
+                  cornerRadius={12}
+                  style={styles.appleButton}
+                  onPress={handleAppleSignIn}
+                />
+              </>
+            )}
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -210,5 +239,24 @@ const styles = StyleSheet.create({
   toggleText: {
     color: '#007AFF',
     fontSize: 15,
+  },
+  divider: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: 8,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: '#3A3A3C',
+  },
+  dividerText: {
+    color: '#8E8E93',
+    paddingHorizontal: 16,
+    fontSize: 14,
+  },
+  appleButton: {
+    width: '100%',
+    height: 52,
   },
 });

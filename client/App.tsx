@@ -18,9 +18,11 @@ import { SessionDetailScreen } from './screens/SessionDetailScreen';
 
 // Navigation type definitions
 export type RootStackParamList = {
+  App: undefined;
   MainTabs: undefined;
   ActiveSession: { type: 'training' | 'sparring' | 'shadow' };
-  SessionDetail: { sessionId: number };
+  SessionDetail: { sessionId: string };
+  Auth: undefined;
 };
 
 const Tab = createBottomTabNavigator();
@@ -58,7 +60,14 @@ const darkTheme = {
   },
 };
 
+// Empty placeholder component for Logout tab
+function LogoutPlaceholder() {
+  return <View style={{ flex: 1, backgroundColor: '#000000' }} />;
+}
+
 function MainTabs() {
+  const { signOut } = useAuth();
+
   return (
     <Tab.Navigator
       screenOptions={{
@@ -85,6 +94,21 @@ function MainTabs() {
           tabBarIcon: ({ color, size }) => (
             <MaterialCommunityIcons name="history" size={size} color={color} />
           ),
+        }}
+      />
+      <Tab.Screen
+        name="Logout"
+        component={LogoutPlaceholder}
+        options={{
+          tabBarIcon: ({ color, size }) => (
+            <MaterialCommunityIcons name="logout" size={size} color={color} />
+          ),
+        }}
+        listeners={{
+          tabPress: (e) => {
+            e.preventDefault();
+            signOut();
+          },
         }}
       />
     </Tab.Navigator>
@@ -134,7 +158,7 @@ function RootNavigator() {
       {user ? (
         <Stack.Screen name="App" component={AppNavigator} />
       ) : (
-        <Stack.Screen name="Login" component={LoginScreen} />
+        <Stack.Screen name="Auth" component={LoginScreen} />
       )}
     </Stack.Navigator>
   );
@@ -169,7 +193,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   tabBar: {
-    backgroundColor: '#1C1C1E',
+    backgroundColor: '#000000',
     borderTopWidth: 0,
     height: 85,
     paddingTop: 8,

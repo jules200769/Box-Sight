@@ -13,7 +13,8 @@
     ],
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.boxr.app"
+      "bundleIdentifier": "com.boxr.app",
+      "usesAppleSignIn": true
     },
     "android": {
       "adaptiveIcon": {
@@ -21,7 +22,8 @@
       }
     },
     "plugins": [
-      "expo-video"
+      "expo-video",
+      "expo-apple-authentication"
     ]
   }
 }

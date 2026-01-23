@@ -1,14 +1,23 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  TouchableOpacity,
+  ImageBackground,
+  ImageSourcePropType,
+} from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 
 interface SessionButtonProps {
-  title: string;
-  subtitle: string;
-  icon: keyof typeof MaterialCommunityIcons.glyphMap;
-  backgroundColor: string;
+  title?: string;
+  subtitle?: string;
+  icon?: keyof typeof MaterialCommunityIcons.glyphMap;
+  backgroundColor?: string;
   iconBackgroundColor?: string;
   badge?: string;
+  backgroundImage?: ImageSourcePropType;
   onPress?: () => void;
 }
 
@@ -19,39 +28,91 @@ export function SessionButton({
   backgroundColor,
   iconBackgroundColor,
   badge,
+  backgroundImage,
   onPress,
 }: SessionButtonProps) {
+  // Check if we have any content to show
+  const hasContent = title || subtitle || icon;
+
+  const content = hasContent ? (
+    <>
+      <View style={styles.leftContent}>
+        {icon && (
+          <View
+            style={[
+              styles.iconContainer,
+              { backgroundColor: iconBackgroundColor || 'rgba(255,255,255,0.2)' },
+            ]}
+          >
+            <MaterialCommunityIcons name={icon} size={24} color="#FFFFFF" />
+            {badge && (
+              <View style={styles.badge}>
+                <Text style={styles.badgeText}>{badge}</Text>
+              </View>
+            )}
+          </View>
+        )}
+        {(title || subtitle) && (
+          <View style={styles.textContainer}>
+            {title && <Text style={styles.title}>{title}</Text>}
+            {subtitle && <Text style={styles.subtitle}>{subtitle}</Text>}
+          </View>
+        )}
+      </View>
+      <MaterialCommunityIcons name="chevron-right" size={24} color="#FFFFFF" />
+    </>
+  ) : null;
+
+  // When background image is provided, use ImageBackground
+  if (backgroundImage) {
+    return (
+      <TouchableOpacity
+        style={styles.touchable}
+        onPress={onPress}
+        activeOpacity={0.8}
+      >
+        <ImageBackground
+          source={backgroundImage}
+          style={[styles.container, !hasContent && styles.imageOnlyContainer]}
+          imageStyle={styles.imageStyle}
+          resizeMode="cover"
+        >
+          {hasContent ? (
+            <LinearGradient
+              colors={['rgba(0,0,0,0.3)', 'rgba(0,0,0,0.7)']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={styles.gradient}
+            >
+              {content}
+            </LinearGradient>
+          ) : (
+            <View style={styles.imageOnlyGradient} />
+          )}
+        </ImageBackground>
+      </TouchableOpacity>
+    );
+  }
+
+  // Fallback to solid color background
   return (
     <TouchableOpacity
-      style={[styles.container, { backgroundColor }]}
+      style={[styles.container, { backgroundColor: backgroundColor || '#1C1C1E' }]}
       onPress={onPress}
       activeOpacity={0.8}
     >
-      <View style={styles.leftContent}>
-        <View
-          style={[
-            styles.iconContainer,
-            { backgroundColor: iconBackgroundColor || 'rgba(255,255,255,0.2)' },
-          ]}
-        >
-          <MaterialCommunityIcons name={icon} size={24} color="#FFFFFF" />
-          {badge && (
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>{badge}</Text>
-            </View>
-          )}
-        </View>
-        <View style={styles.textContainer}>
-          <Text style={styles.title}>{title}</Text>
-          <Text style={styles.subtitle}>{subtitle}</Text>
-        </View>
-      </View>
-      <MaterialCommunityIcons name="chevron-right" size={24} color="#FFFFFF" />
+      {content}
     </TouchableOpacity>
   );
 }
 
 const styles = StyleSheet.create({
+  touchable: {
+    marginBottom: 12,
+    marginHorizontal: -3,
+    borderRadius: 16,
+    overflow: 'hidden',
+  },
   container: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -59,6 +120,24 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     padding: 16,
     marginBottom: 12,
+    marginHorizontal: -3,
+    overflow: 'hidden',
+  },
+  imageOnlyContainer: {
+    padding: 0,
+    height: 120,
+  },
+  imageStyle: {
+    borderRadius: 16,
+  },
+  gradient: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    padding: 16,
+  },
+  imageOnlyGradient: {
+    flex: 1,
   },
   leftContent: {
     flexDirection: 'row',
